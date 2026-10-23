@@ -1,0 +1,18 @@
+name: emotions
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy=1.24.4 
+  - pandas<2.2
+  - scikit-learn
+  - scikit-image<0.25
+  - opencv
+  - dlib
+  - pillow
+  - matplotlib<3.11
+  - seaborn
+  - ipykernel
+  - pip
+  - pip:
+      - pyfume          # not on conda-forge
