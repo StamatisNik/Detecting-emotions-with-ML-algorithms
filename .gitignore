@@ -1,6 +1,15 @@
+# Environments
 .venv/
+
+# Datasets, models and large binaries
 /data/
-*.pkl
-*.xml
-*.dat
-*.npy
+/faceAndLandmarkModels/
+/auxFiles/
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store
