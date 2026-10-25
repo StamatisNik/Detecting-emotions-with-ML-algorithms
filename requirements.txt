@@ -1,0 +1,11 @@
+numpy>=1.26.0
+pandas<2.2
+scikit-learn
+scikit-image<0.25
+opencv-python
+pillow
+matplotlib<3.11
+seaborn
+ipykernel
+dlib-bin
+pyfume
