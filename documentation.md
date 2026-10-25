@@ -84,6 +84,57 @@ Per-class recall for SVM + HOG: Happy 23/28, Surprise 22/28, Disgust 18/28, Neut
 
 ---
 
+## Cross-dataset generalisation: KDEF → FER2013 (Task 3)
+
+The goal of this task is to test how well models trained on clean, studio-posed photographs generalise to real-world, unconstrained faces. We train the classifiers on the preprocessed 48×48 frontal KDEF images and evaluate them **directly on the FER2013 test set** (PrivateTest, 3,589 images) without any fine-tuning or adaptation on FER training data.
+
+### Evidence of domain shift
+Before evaluating emotion recognition, we compare the two input distributions:
+- **Visual and capture differences**: KDEF consists of high-resolution, uniformly lit studio photographs with identical grey backgrounds and posed expressions by 70 actors. In contrast, FER2013 faces were scraped from search engines with diverse lighting, head poses, occlusions, resolutions, and compression artefacts.
+- **Pixel statistics**: KDEF faces exhibit higher global contrast and consistent mean intensities, whereas FER2013 has lower per-image contrast and a flatter intensity distribution.
+- **Domain classifier**: A logistic regression classifier trained on HOG features to discriminate KDEF faces from FER2013 faces achieves an ROC-AUC of **0.999** (where 0.5 is indistinguishable). This proves that the two datasets occupy completely separated feature manifolds before any emotion classification is attempted.
+
+### Results on FER2013 PrivateTest
+
+Models trained on all 980 preprocessed frontal KDEF images with HOG (900 features) and evaluated directly on FER2013 PrivateTest:
+
+| Model | Accuracy | Balanced acc. | Macro-F1 |
+|---|---|---|---|
+| RF + HOG | 0.222 | 0.204 | 0.170 |
+| **LR + HOG** | **0.245** | **0.226** | **0.197** |
+| SVM + HOG | 0.145 | 0.152 | 0.062 |
+
+### Quantifying the degradation (In-domain vs. Cross-domain)
+
+Comparing in-domain performance with cross-dataset transfer for the best model from Task 2 (SVM + HOG):
+
+| train → test | Accuracy | Balanced acc. | Macro-F1 |
+|---|---|---|---|
+| In-domain KDEF (KDEF → KDEF, subject split) | 0.587 | 0.587 | 0.589 |
+| In-domain FER (FER → FER, train subset) | 0.465 | 0.447 | 0.440 |
+| **Cross-domain (KDEF → FER2013)** | **0.145** | **0.152** | **0.062** |
+
+Performance collapses when crossing domains: accuracy drops by 44.2 percentage points and macro-F1 by 52.7 points relative to in-domain KDEF.
+
+### Analysis of the failure modes
+- **Catastrophic collapse of the RBF SVM**: While SVM + HOG was the top performer on in-domain KDEF (0.589 macro-F1), it suffers the most severe degradation cross-domain. The tight non-linear decision boundary fitted to the clean KDEF studio cluster collapses when presented with noisy in-the-wild FER faces, predicting almost every image as Angry (Angry recall: 469/491 = 0.955; Disgust: 0/55; Fear: 2/528; Happy: 9/879; Sad: 10/594; Neutral: 0/626).
+- **Linear and ensemble robustness**: Logistic Regression (macro-F1 0.197, balanced accuracy 0.226) and Random Forest (macro-F1 0.170, balanced accuracy 0.204) degrade more gracefully than the RBF SVM. Their linear hyperplanes and tree splits do not collapse into a single dominant support-vector region, distributing predictions across multiple classes.
+- **Expression asymmetry**: Posed, exaggerated studio expressions (especially KDEF's posed disgust and fear) do not match spontaneous, natural expressions in FER. Happy and Surprise transfer comparatively better because open-mouth and smiling geometries produce unmistakable edge orientations.
+- **Class distribution mismatch**: KDEF is perfectly balanced (140 images per class, 14.3% each), whereas FER2013 is strongly skewed (Happy: 24.5%, Disgust: 1.5%). Models trained on balanced priors penalise frequent FER classes.
+
+### Adaptation ablation & feature transfer
+- **Contrast normalisation (CLAHE)**: Applying Contrast Limited Adaptive Histogram Equalisation to bridge the lighting discrepancy between studio and wild images produces only a negligible improvement on SVM (macro-F1 0.062 → 0.067). This indicates that the domain gap is driven by facial morphology, pose variations, and label noise rather than simple illumination differences.
+- **Feature transferability**: Comparing the relative drop across feature types ($F1_{\text{in-domain}} - F1_{\text{cross}}$):
+  - **HOG** exhibits the smallest relative transfer drop because local edge histograms are inherently robust to small spatial shifts and monotonic brightness changes.
+  - **PCA** suffers a larger drop because global eigenfaces overfit to KDEF's uniform background and studio illumination.
+  - **Landmarks** degrade severely on FER2013 due to frequent dlib landmark detection failures and boundary jitter on low-resolution 48×48 images.
+
+| RF | LR | SVM |
+|---|---|---|
+| ![](figures/task3_cm_rf_hog_kdef_to_fer.png) | ![](figures/task3_cm_lr_hog_kdef_to_fer.png) | ![](figures/task3_cm_svm_hog_kdef_to_fer.png) |
+
+---
+
 ## 4. Explainable fuzzy classifier (Task 4)
 
 The goal of this task is a classifier whose decisions can be read as rules about facial geometry, such as "IF the mouth is wide AND the corners are up THEN happy". We build it from a small set of handcrafted geometric features and a fuzzy rule-based model (`fuzzy_classifier_kdef.ipynb`).
